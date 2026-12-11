@@ -1,0 +1,13 @@
+[workspace]
+name = "bahama"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+go = ">=1.25"
+
+[tasks]
+test = "go test ./..."
+bench = "go test -run=^$ -bench=. -benchtime=5s ./..."
+build = "go build -o bin/bahama ./cmd/bahama"
+vet = "go vet ./..."

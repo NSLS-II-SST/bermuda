@@ -1,0 +1,53 @@
+# BAHAMA default configuration (4 channels). All keys are optional.
+host = "localhost"
+port = 4000
+nchan = 4
+nsource = 1
+first_chan = 0
+gaps = 0
+rate_hz = 200000.0
+noise_sigma = 0.002
+baseline_range = 0.2
+pulse_rate_hz = 20.0
+rise_s = 50e-6
+fall_s = 1e-3
+pulse_sign = 1
+encoding = "phase"
+detector_fwhm_ev = 2.0
+seed = 0
+drop_pct = 0.0
+status_every = 5.0
+unwrap_check = "error"
+curves_out = ""
+
+[[lines]]
+energy_ev = 277.0   # C Ka
+weight = 1.0
+sigma_ev = 0.5
+
+[[lines]]
+energy_ev = 525.0   # O Ka
+weight = 1.0
+sigma_ev = 0.5
+
+[[lines]]
+energy_ev = 705.0   # Fe La
+weight = 1.0
+sigma_ev = 0.5
+
+[[lines]]
+energy_ev = 851.0   # Ni La
+weight = 1.0
+sigma_ev = 0.5
+
+[[lines]]
+energy_ev = 930.0   # Cu La
+weight = 1.0
+sigma_ev = 0.5
+
+[gain]
+kind = "saturating"
+a_sat = 8.0
+e_sat = 2000.0
+scale_spread = 0.05
+nonlin_spread = 0.05
