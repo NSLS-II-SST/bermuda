@@ -287,7 +287,9 @@ func TestRunFollowsTargetAddress(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
 	errc := make(chan error, 1)
-	go func() { errc <- runWith(ctx, cfg, testCurves(t, cfg), nil, nil, &Stats{}, resolve, 50*time.Millisecond) }()
+	go func() {
+		errc <- runWith(ctx, cfg, testCurves(t, cfg), nil, nil, &Stats{}, resolve, 50*time.Millisecond)
+	}()
 
 	time.Sleep(300 * time.Millisecond)
 	if a.n.Load() == 0 {

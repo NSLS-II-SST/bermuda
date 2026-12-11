@@ -45,11 +45,11 @@ type Config struct {
 	DetectorFWHMEV float64 `toml:"detector_fwhm_ev"` // intrinsic detector resolution
 	Lines          []Line  `toml:"lines"`
 	Gain           Gain    `toml:"gain"`
-	Seed           int64   `toml:"seed"`         // 0 = time-based
-	DropPct        float64 `toml:"drop_pct"`     // percent of packets dropped
-	StatusEvery    float64 `toml:"status_every"` // seconds
-	UnwrapCheck    string  `toml:"unwrap_check"` // "error" | "warn"
-	CurvesOut      string  `toml:"curves_out"`   // per-channel curve dump path ("" = stdout)
+	Seed           int64   `toml:"seed"`          // 0 = time-based
+	DropPct        float64 `toml:"drop_pct"`      // percent of packets dropped
+	StatusEvery    float64 `toml:"status_every"`  // seconds
+	UnwrapCheck    string  `toml:"unwrap_check"`  // "error" | "warn"
+	CurvesOut      string  `toml:"curves_out"`    // per-channel curve dump path ("" = stdout)
 	EnergyMaxEV    float64 `toml:"energy_max_ev"` // highest photon energy (incl. widths) accepted at runtime; gain checks cover [0, this]
 	ControlAddr    string  `toml:"control_addr"`  // HTTP control listen address ("" = no control server)
 }
