@@ -23,7 +23,7 @@ Configuration is TOML over built-in defaults; see `configs/default.toml`.
 ## Running
 
     pixi run build
-    bin/bermuda -config configs/default.toml [-host H] [-port P] [-nchan N] [-rate R] [-pulse-rate P] [-seed S]
+    bin/bermuda -config configs/default.toml [-host H] [-port P] [-nchan N] [-rate R] [-pulse-rate P] [-seed S] [-control ADDR]
 
 Flags override the config file; `-pulse-rate 0` gives noise only (for noise
 records). Source `s` (of `nsource`) is sent by UDP to
@@ -48,6 +48,27 @@ sent.
 
 `unwrap_check = "error"` refuses to start when the largest pulse could be
 mis-unwrapped by dastard; `"warn"` logs it and streams anyway.
+
+## Runtime control
+
+With `-control :8080` (or `control_addr = ":8080"`) BERMUDA serves an
+HTTP/JSON endpoint to change the emission while streaming. Without it no
+server is started. Each source picks up the latest state once per block.
+
+    # total pulse rate (all channels, split equally) and emission lines
+    curl -X PUT localhost:8080/emission -d \
+      '{"rate_hz": 80, "lines": [{"energy_ev": 525, "weight": 1, "sigma_ev": 0.5}]}'
+    curl localhost:8080/emission   # same shape as the PUT body
+    curl localhost:8080/status     # {"packets","pulses","dropped","frames","behind_s"}
+
+`sigma_ev` is the Gaussian sigma of the line in eV; weights are relative.
+`rate_hz: 0` (with or without lines) is valid and gives noise only. A
+malformed body gets 400; a body that fails validation (negative or
+non-finite values, lines outside `[0, energy_max_ev]` once widened by 3
+sigma and the detector FWHM, positive rate with no weight, gain curves not
+monotonic or unwrap-safe) gets 422 with `{"error": ...}`. In both cases the
+previous state is kept. The state starts at the config emission, so a
+restarted BERMUDA must be re-sent its state by the client.
 
 ## Performance
 

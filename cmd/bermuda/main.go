@@ -4,11 +4,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log"
 	"math/rand/v2"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -17,6 +20,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/NSLS-II-SST/bermuda/internal/config"
+	"github.com/NSLS-II-SST/bermuda/internal/control"
 	"github.com/NSLS-II-SST/bermuda/internal/gain"
 	"github.com/NSLS-II-SST/bermuda/internal/stream"
 )
@@ -37,6 +41,7 @@ func run() error {
 	rate := flag.Float64("rate", 0, "samples/s per channel (overrides config)")
 	seed := flag.Int64("seed", 0, "RNG seed, 0 = time-based (overrides config)")
 	pulseRate := flag.Float64("pulse-rate", 0, "pulses/s per channel, 0 = noise only (overrides config)")
+	controlAddr := flag.String("control", "", "HTTP control listen address, e.g. :8080 (overrides control_addr; empty = none)")
 	flag.Parse()
 
 	cfg := config.Default()
@@ -60,6 +65,8 @@ func run() error {
 			cfg.Seed = *seed
 		case "pulse-rate":
 			cfg.PulseRateHz = *pulseRate
+		case "control":
+			cfg.ControlAddr = *controlAddr
 		}
 	})
 	if err := cfg.Validate(); err != nil {
@@ -87,7 +94,27 @@ func run() error {
 	defer stop()
 	var stats stream.Stats
 	go status(ctx, cfg, &stats)
-	return stream.Run(ctx, cfg, curves, nil, nil, &stats)
+	ctl := stream.NewControl(cfg, curves)
+	if cfg.ControlAddr != "" {
+		srv := &http.Server{Addr: cfg.ControlAddr, Handler: control.Handler(ctl, &stats), ReadHeaderTimeout: 5 * time.Second}
+		ln, err := net.Listen("tcp", cfg.ControlAddr)
+		if err != nil {
+			return fmt.Errorf("control: %w", err)
+		}
+		log.Printf("control: listening on %s", ln.Addr())
+		go func() {
+			if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Printf("control: %v", err)
+			}
+		}()
+		go func() {
+			<-ctx.Done()
+			sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_ = srv.Shutdown(sctx)
+		}()
+	}
+	return stream.Run(ctx, cfg, curves, ctl, nil, &stats)
 }
 
 // report prints the effective configuration, per-channel curves and the

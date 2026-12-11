@@ -19,6 +19,8 @@ drop_pct = 0.0
 status_every = 5.0
 unwrap_check = "error"
 curves_out = ""
+energy_max_ev = 1100.0  # highest photon energy (incl. widths) accepted at runtime
+control_addr = ""       # HTTP control listen address, e.g. ":8080"; "" = no control server
 
 [[lines]]
 energy_ev = 277.0   # C Ka
