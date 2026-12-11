@@ -170,4 +170,3 @@ func CheckAll(curves []Curve, eMin, eMax float64) error {
 func MaxHeight(c Curve, eMax float64) float64 {
 	return c.Height(eMax)
 }
-
