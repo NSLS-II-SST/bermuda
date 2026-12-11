@@ -1,2 +1,4 @@
 github.com/BurntSushi/toml v1.5.0 h1:W5quZX/G/csjUnuI8SUYlsHs9M38FC7znL0lIO+DvMg=
 github.com/BurntSushi/toml v1.5.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
+github.com/usnistgov/dastard v0.3.10 h1:IecbkTEoqmdp3xNWTbhAWE8fIGLhBJSx8wZFsihY5Kw=
+github.com/usnistgov/dastard v0.3.10/go.mod h1:hRfqlL/9ob4gkzqkH7RIeUOEjEpYwDI5l0rsAF9YtqY=
