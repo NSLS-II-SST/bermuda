@@ -119,6 +119,18 @@ func (c Config) Validate() error {
 		return fmt.Errorf("drop_pct %g out of range 0..100", c.DropPct)
 	case c.UnwrapCheck != "error" && c.UnwrapCheck != "warn":
 		return fmt.Errorf("unwrap_check %q must be \"error\" or \"warn\"", c.UnwrapCheck)
+	case !(c.RiseS > 0):
+		return fmt.Errorf("rise_s %g must be > 0", c.RiseS)
+	case !(c.FallS > 0):
+		return fmt.Errorf("fall_s %g must be > 0", c.FallS)
+	case !(c.RiseS < c.FallS):
+		return fmt.Errorf("rise_s %g must be < fall_s %g", c.RiseS, c.FallS)
+	case !(c.NoiseSigma >= 0):
+		return fmt.Errorf("noise_sigma %g must be >= 0", c.NoiseSigma)
+	case !(c.PulseRateHz >= 0):
+		return fmt.Errorf("pulse_rate_hz %g must be >= 0", c.PulseRateHz)
+	case !(c.StatusEvery > 0):
+		return fmt.Errorf("status_every %g must be > 0", c.StatusEvery)
 	case len(c.Lines) == 0:
 		return fmt.Errorf("lines: at least one line required")
 	}

@@ -11,3 +11,7 @@ test = "go test ./..."
 bench = "go test -run=^$ -bench=. -benchtime=5s ./..."
 build = "go build -o bin/bahama ./cmd/bahama"
 vet = "go vet ./..."
+
+[activation.env]
+# Pure-Go net resolver; no C toolchain in the env, static binary for the image.
+CGO_ENABLED = "0"

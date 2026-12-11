@@ -80,6 +80,12 @@ func TestValidateRejects(t *testing.T) {
 		{"no lines", "lines", func(c *Config) { c.Lines = nil }},
 		{"negative weight", "weight", func(c *Config) { c.Lines[0].Weight = -1 }},
 		{"drop 101", "drop_pct", func(c *Config) { c.DropPct = 101 }},
+		{"rise 0", "rise_s", func(c *Config) { c.RiseS = 0 }},
+		{"fall 0", "fall_s", func(c *Config) { c.FallS = 0 }},
+		{"rise >= fall", "rise_s", func(c *Config) { c.RiseS = c.FallS }},
+		{"noise negative", "noise_sigma", func(c *Config) { c.NoiseSigma = -0.1 }},
+		{"pulse rate negative", "pulse_rate_hz", func(c *Config) { c.PulseRateHz = -1 }},
+		{"status every 0", "status_every", func(c *Config) { c.StatusEvery = 0 }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
