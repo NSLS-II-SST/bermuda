@@ -43,14 +43,28 @@ func EnergyRange(cfg config.Config) (eMin, eMax float64) {
 }
 
 // CheckUnwrap runs the dastard unwrap safety check for the largest pulse any
-// of the curves produces over EnergyRange. It returns nil for the raw
+// of the curves produces over [0, max(EnergyRange top, EnergyMaxEV)]. It returns nil for the raw
 // encoding, which is not unwrapped. curves must already have passed
-// gain.CheckAll over that range.
+// gain.CheckAll over that range (see CheckEnergyRange).
 func CheckUnwrap(cfg config.Config, curves []gain.Curve) error {
 	if cfg.Encoding != "phase" {
 		return nil
 	}
+	return checkUnwrapAt(cfg, curves, maxEnergy(cfg))
+}
+
+// maxEnergy is the highest energy the startup checks cover:
+// max(EnergyRange top, cfg.EnergyMaxEV).
+func maxEnergy(cfg config.Config) float64 {
 	_, eMax := EnergyRange(cfg)
+	return math.Max(eMax, cfg.EnergyMaxEV)
+}
+
+// checkUnwrapAt is CheckUnwrap for photons up to eMax.
+func checkUnwrapAt(cfg config.Config, curves []gain.Curve, eMax float64) error {
+	if cfg.Encoding != "phase" {
+		return nil
+	}
 	maxHeight := 0.0
 	for _, c := range curves {
 		maxHeight = math.Max(maxHeight, gain.MaxHeight(c, eMax))
@@ -59,23 +73,28 @@ func CheckUnwrap(cfg config.Config, curves []gain.Curve) error {
 	return signal.UnwrapSafe(maxHeight, tmpl, cfg.NoiseSigma, cfg.BaselineRange, cfg.PulseSign)
 }
 
+// CheckEnergyRange returns the energy interval [0, max(EnergyRange top,
+// cfg.EnergyMaxEV)] over which startup checks the gain curves.
+func CheckEnergyRange(cfg config.Config) (eMin, eMax float64) { return 0, maxEnergy(cfg) }
+
 // Run streams cfg.NSource sources in real time until ctx is done, then
 // returns nil. curves holds one curve per channel over all sources (source
 // s, local channel i at index s*NChan+i). Source s carries channels from
 // FirstChan + s*(NChan+Gaps). Each packet is passed to out(source, bytes);
 // the slice is valid only during the call. If out is nil, source s is sent
 // by UDP to Host:Port+s; Host is re-resolved every 2 s, so a restarted
-// dastard with a new address is followed. cfg.Seed is used as given (0 is a valid seed here).
+// dastard with a new address is followed. ctl, if non-nil, changes the pulse
+// rate and lines while running; nil keeps the static config. cfg.Seed is used as given (0 is a valid seed here).
 //
 // Run validates cfg, checks the curves are monotonic over EnergyRange and
 // runs CheckUnwrap: with UnwrapCheck "error" a failure is returned before
 // anything is sent, with "warn" it is logged.
-func Run(ctx context.Context, cfg config.Config, curves []gain.Curve, out func(source int, b []byte), stats *Stats) error {
-	return runWith(ctx, cfg, curves, out, stats, lookupIP, targetResolveEvery)
+func Run(ctx context.Context, cfg config.Config, curves []gain.Curve, ctl *Control, out func(source int, b []byte), stats *Stats) error {
+	return runWith(ctx, cfg, curves, ctl, out, stats, lookupIP, targetResolveEvery)
 }
 
 // runWith is Run with the host resolver and re-resolution interval injected.
-func runWith(ctx context.Context, cfg config.Config, curves []gain.Curve, out func(source int, b []byte), stats *Stats,
+func runWith(ctx context.Context, cfg config.Config, curves []gain.Curve, ctl *Control, out func(source int, b []byte), stats *Stats,
 	resolve resolver, resolveEvery time.Duration) error {
 	if err := cfg.Validate(); err != nil {
 		return err
@@ -83,7 +102,7 @@ func runWith(ctx context.Context, cfg config.Config, curves []gain.Curve, out fu
 	if n := cfg.NChan * cfg.NSource; len(curves) != n {
 		return fmt.Errorf("run: %d gain curves for %d channels", len(curves), n)
 	}
-	eMin, eMax := EnergyRange(cfg)
+	eMin, eMax := CheckEnergyRange(cfg)
 	if err := gain.CheckAll(curves, eMin, eMax); err != nil {
 		return fmt.Errorf("gain: %w", err)
 	}
@@ -107,6 +126,9 @@ func runWith(ctx context.Context, cfg config.Config, curves []gain.Curve, out fu
 		out = t.send
 	}
 
+	if ctl == nil {
+		ctl = NewControl(cfg, curves)
+	}
 	var wg sync.WaitGroup
 	for s := range cfg.NSource {
 		src, err := energy.NewLines(cfg.Lines)
@@ -116,7 +138,7 @@ func runWith(ctx context.Context, cfg config.Config, curves []gain.Curve, out fu
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			runSource(ctx, cfg, s, curves[s*cfg.NChan:(s+1)*cfg.NChan], src, out, stats)
+			runSource(ctx, cfg, s, curves[s*cfg.NChan:(s+1)*cfg.NChan], src, ctl, out, stats)
 		}()
 	}
 	wg.Wait()
@@ -124,7 +146,7 @@ func runWith(ctx context.Context, cfg config.Config, curves []gain.Curve, out fu
 }
 
 // runSource generates, paces and sends one source until ctx is done.
-func runSource(ctx context.Context, cfg config.Config, s int, curves []gain.Curve, src energy.Source,
+func runSource(ctx context.Context, cfg config.Config, s int, curves []gain.Curve, src energy.Source, ctl *Control,
 	out func(int, []byte), stats *Stats) {
 	nchan := cfg.NChan
 	seed := uint64(cfg.Seed)
@@ -168,7 +190,13 @@ func runSource(ctx context.Context, cfg config.Config, s int, curves []gain.Curv
 	}
 	pacer := NewPacer(cfg.RateHz, time.Now, sleep)
 
+	seen := ctl.initial
+	perChan := 1 / float64(cfg.NChan*cfg.NSource)
 	for ctx.Err() == nil {
+		if snap := ctl.snap.Load(); snap != seen {
+			seen = snap
+			applyEmission(chans, snap.em, perChan)
+		}
 		pulses := 0
 		for i, ch := range chans {
 			pulses += ch.Fill(phi[i])
@@ -184,5 +212,23 @@ func runSource(ctx context.Context, cfg config.Config, s int, curves []gain.Curv
 		pk.Pack(inter, emit)
 		stats.Pulses.Add(uint64(pulses))
 		stats.Frames.Add(uint64(block))
+	}
+}
+
+// applyEmission switches chans to e, each carrying rate perChan*e.RateHz.
+// The snapshot was validated by Control.Set, so building the source cannot
+// fail unless the rate is 0 with no usable lines (then there are no pulses).
+func applyEmission(chans []*signal.Channel, e Emission, perChan float64) {
+	rate := e.RateHz * perChan
+	var src energy.Source
+	if rate > 0 {
+		var err error
+		if src, err = energy.NewLines(e.Lines); err != nil {
+			log.Printf("WARNING: emission rejected at apply: %v", err)
+			rate = 0
+		}
+	}
+	for _, ch := range chans {
+		ch.SetSource(src, rate)
 	}
 }

@@ -73,7 +73,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("gain: %w", err)
 	}
-	eMin, eMax := stream.EnergyRange(cfg)
+	eMin, eMax := stream.CheckEnergyRange(cfg)
 	if err := gain.CheckAll(curves, eMin, eMax); err != nil {
 		return fmt.Errorf("gain: %w", err)
 	}
@@ -87,7 +87,7 @@ func run() error {
 	defer stop()
 	var stats stream.Stats
 	go status(ctx, cfg, &stats)
-	return stream.Run(ctx, cfg, curves, nil, &stats)
+	return stream.Run(ctx, cfg, curves, nil, nil, &stats)
 }
 
 // report prints the effective configuration, per-channel curves and the

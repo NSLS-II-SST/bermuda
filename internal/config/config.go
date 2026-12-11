@@ -50,6 +50,8 @@ type Config struct {
 	StatusEvery    float64 `toml:"status_every"` // seconds
 	UnwrapCheck    string  `toml:"unwrap_check"` // "error" | "warn"
 	CurvesOut      string  `toml:"curves_out"`   // per-channel curve dump path ("" = stdout)
+	EnergyMaxEV    float64 `toml:"energy_max_ev"` // highest photon energy (incl. widths) accepted at runtime; gain checks cover [0, this]
+	ControlAddr    string  `toml:"control_addr"`  // HTTP control listen address ("" = no control server)
 }
 
 // Default returns the 4-channel default configuration.
@@ -84,6 +86,7 @@ func Default() Config {
 		},
 		StatusEvery: 5,
 		UnwrapCheck: "error",
+		EnergyMaxEV: 1100,
 	}
 }
 
@@ -131,6 +134,8 @@ func (c Config) Validate() error {
 		return fmt.Errorf("pulse_rate_hz %g must be >= 0", c.PulseRateHz)
 	case !(c.StatusEvery > 0):
 		return fmt.Errorf("status_every %g must be > 0", c.StatusEvery)
+	case !(c.EnergyMaxEV > 0):
+		return fmt.Errorf("energy_max_ev %g must be > 0", c.EnergyMaxEV)
 	case len(c.Lines) == 0:
 		return fmt.Errorf("lines: at least one line required")
 	}

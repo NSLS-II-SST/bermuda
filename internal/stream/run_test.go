@@ -135,7 +135,7 @@ func TestRunUDPLoopback(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	var stats Stats
-	if err := Run(ctx, cfg, curves, nil, &stats); err != nil {
+	if err := Run(ctx, cfg, curves, nil, nil, &stats); err != nil {
 		t.Fatal(err)
 	}
 	_ = pc.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
@@ -179,7 +179,7 @@ func TestRunDropsPackets(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	var stats Stats
-	err := Run(ctx, cfg, testCurves(t, cfg), func(int, []byte) { emitted.Add(1) }, &stats)
+	err := Run(ctx, cfg, testCurves(t, cfg), nil, func(int, []byte) { emitted.Add(1) }, &stats)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestRunRejectsUnsafe(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	err := Run(ctx, cfg, curves, out, &Stats{})
+	err := Run(ctx, cfg, curves, nil, out, &Stats{})
 	if err == nil || !strings.Contains(err.Error(), "unwrap") {
 		t.Fatalf("Run error %v, want unwrap error", err)
 	}
@@ -213,7 +213,7 @@ func TestRunRejectsUnsafe(t *testing.T) {
 	cfg.UnwrapCheck = "warn"
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel2()
-	if err := Run(ctx2, cfg, curves, out, &Stats{}); err != nil {
+	if err := Run(ctx2, cfg, curves, nil, out, &Stats{}); err != nil {
 		t.Fatalf("warn mode: %v", err)
 	}
 	if sent.Load() == 0 {
@@ -223,7 +223,7 @@ func TestRunRejectsUnsafe(t *testing.T) {
 
 func TestRunRejectsCurveCount(t *testing.T) {
 	cfg := config.Default()
-	err := Run(context.Background(), cfg, testCurves(t, cfg)[:2], func(int, []byte) {}, &Stats{})
+	err := Run(context.Background(), cfg, testCurves(t, cfg)[:2], nil, func(int, []byte) {}, &Stats{})
 	if err == nil {
 		t.Fatal("expected error for 2 curves with 4 channels")
 	}
@@ -287,7 +287,7 @@ func TestRunFollowsTargetAddress(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
 	errc := make(chan error, 1)
-	go func() { errc <- runWith(ctx, cfg, testCurves(t, cfg), nil, &Stats{}, resolve, 50*time.Millisecond) }()
+	go func() { errc <- runWith(ctx, cfg, testCurves(t, cfg), nil, nil, &Stats{}, resolve, 50*time.Millisecond) }()
 
 	time.Sleep(300 * time.Millisecond)
 	if a.n.Load() == 0 {

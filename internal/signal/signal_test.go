@@ -287,3 +287,33 @@ func TestUnwrapSafetyRejectsFastPulse(t *testing.T) {
 		t.Errorf("range: got %v", err)
 	}
 }
+
+func TestSetSourceRateZeroStopsPulses(t *testing.T) {
+	c := testCfg()
+	c.PulseRateHz = 2000
+	ch, _, _ := newTestChannel(t, c, satGain(), 12)
+	if n := countPulses(ch, 50); n == 0 {
+		t.Fatal("no pulses before SetSource")
+	}
+	ch.SetSource(nil, 0)
+	if n := countPulses(ch, 50); n != 0 {
+		t.Errorf("%d pulses after rate 0", n)
+	}
+	src, err := energy.NewLines(c.Lines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch.SetSource(src, 2000)
+	if n := countPulses(ch, 50); n == 0 {
+		t.Error("no pulses after rate restored")
+	}
+}
+
+func countPulses(ch *Channel, blocks int) int {
+	buf := make([]float64, 2000)
+	n := 0
+	for i := 0; i < blocks; i++ {
+		n += ch.Fill(buf)
+	}
+	return n
+}

@@ -27,6 +27,7 @@ type Channel struct {
 	noiseSigma float64
 	sign       float64
 	fwhmSigma  float64 // detector resolution sigma, eV
+	rateHz     float64 // samples/s
 	lambda     float64 // random pulses per sample (0 = none)
 	curve      gain.Curve
 	src        energy.Source
@@ -54,6 +55,7 @@ func NewChannel(cfg config.Config, idx int, curve gain.Curve, src energy.Source,
 		noiseSigma:  cfg.NoiseSigma,
 		sign:        float64(cfg.PulseSign),
 		fwhmSigma:   cfg.DetectorFWHMEV / fwhmPerSigma,
+		rateHz:      cfg.RateHz,
 		lambda:      cfg.PulseRateHz / cfg.RateHz,
 		curve:       curve,
 		src:         src,
@@ -67,6 +69,27 @@ func NewChannel(cfg config.Config, idx int, curve gain.Curve, src energy.Source,
 		c.nextArrival = r.ExpFloat64() / c.lambda
 	}
 	return c
+}
+
+// SetSource replaces the energy source and the channel's pulse rate
+// (pulses/s). If the rate changes, the next arrival is redrawn from the start
+// of the next block (exact, since arrivals are memoryless). Rate 0 means no
+// pulses; src may then be nil. It must be called from the goroutine that
+// calls Fill, between Fills.
+func (c *Channel) SetSource(src energy.Source, pulseRateHz float64) {
+	if !(pulseRateHz >= 0) || (pulseRateHz > 0 && src == nil) {
+		panic(fmt.Sprintf("signal: channel %d: SetSource needs rate >= 0 and a source when rate > 0; got %g", c.idx, pulseRateHz))
+	}
+	c.src = src
+	lambda := pulseRateHz / c.rateHz
+	if lambda == c.lambda {
+		return
+	}
+	c.lambda = lambda
+	c.nextArrival = math.Inf(1)
+	if lambda > 0 {
+		c.nextArrival = float64(c.pos) + c.rng.ExpFloat64()/lambda
+	}
 }
 
 // forcePulse schedules a pulse of the given height (phi0, before sign) at an
