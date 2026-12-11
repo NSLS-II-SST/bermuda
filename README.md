@@ -1,6 +1,9 @@
-# BAHAMA
+# BERMUDA
 
-Simulated µmux TES raw data for dastard (Resonator UDP packets). Standalone rewrite, 2026.
+The Better Runtime Mutable Data Assembler: simulated µmux TES raw data for
+dastard (Resonator UDP packets). A standalone rewrite (2026) that replaces
+dastard's `cmd/bahama`; "mutable" because count rate and energy distribution
+will be changeable while it runs.
 
 ## Build and test
 
@@ -8,7 +11,7 @@ Go comes from pixi (no system Go needed):
 
     pixi run test    # go test ./...
     pixi run vet
-    pixi run build   # bin/bahama
+    pixi run build   # bin/bermuda
     pixi run bench
 
 Packet encoding uses the `packets` package of dastard, pinned at
@@ -20,11 +23,11 @@ Configuration is TOML over built-in defaults; see `configs/default.toml`.
 ## Running
 
     pixi run build
-    bin/bahama -config configs/default.toml [-host H] [-port P] [-nchan N] [-rate R] [-seed S]
+    bin/bermuda -config configs/default.toml [-host H] [-port P] [-nchan N] [-rate R] [-seed S]
 
 Flags override the config file. Source `s` (of `nsource`) is sent by UDP to
 `host:port+s` and carries channels from `first_chan + s*(nchan+gaps)`.
-BAHAMA prints a startup report (effective configuration including the seed
+BERMUDA prints a startup report (effective configuration including the seed
 actually used, so `-seed` reproduces a run; each channel's gain curve; the
 dastard unwrap safety check), writes the per-channel gain curves as TOML
 `[[channel]]` tables (`index`, `curve`, `points = [[eV, phi0], ...]` every
@@ -34,7 +37,7 @@ dastard unwrap safety check), writes the per-channel gain curves as TOML
 status line and catches up only the deficit (the schedule is anchored to the
 start time). SIGINT/SIGTERM stop it cleanly with exit 0.
 
-BAHAMA follows a restarted dastard: the target host is re-resolved every 2 s
+BERMUDA follows a restarted dastard: the target host is re-resolved every 2 s
 and, when its address changes (e.g. the dastard container restarted with a
 new IP), packets go to the new address and one line is logged
 (`target dastard:4000 now 10.89.0.7:4000 (was 10.89.0.5:4000)`). If
@@ -56,6 +59,6 @@ Intel i7-1185G7 (2026-12-11):
 That is **1.8 ms CPU per channel-second**, about 560 channels per core at
 200 kHz for generation alone. The default 4 channels use about 0.7% of a
 core for generation; measured end to end (including UDP sends),
-`bin/bahama` with the default config used 0.49 s CPU (0.36 user + 0.13 sys)
+`bin/bermuda` with the default config used 0.49 s CPU (0.36 user + 0.13 sys)
 in 10 s, about 5% of one core. Recommended maximum: **250 channels per core**
 at 200 kHz, leaving headroom for the UDP send path and scheduling jitter.

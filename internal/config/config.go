@@ -1,4 +1,4 @@
-// Package config holds the BAHAMA simulator configuration: defaults, TOML
+// Package config holds the BERMUDA simulator configuration: defaults, TOML
 // loading and validation.
 package config
 

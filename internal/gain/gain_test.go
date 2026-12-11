@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/NSLS-II-SST/bahama/internal/config"
+	"github.com/NSLS-II-SST/bermuda/internal/config"
 )
 
 func satGain() config.Gain {

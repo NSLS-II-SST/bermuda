@@ -1,4 +1,4 @@
-// Command bahama streams simulated µmux TES raw data to dastard as
+// Command bermuda streams simulated µmux TES raw data to dastard as
 // Resonator UDP packets.
 package main
 
@@ -16,9 +16,9 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/NSLS-II-SST/bahama/internal/config"
-	"github.com/NSLS-II-SST/bahama/internal/gain"
-	"github.com/NSLS-II-SST/bahama/internal/stream"
+	"github.com/NSLS-II-SST/bermuda/internal/config"
+	"github.com/NSLS-II-SST/bermuda/internal/gain"
+	"github.com/NSLS-II-SST/bermuda/internal/stream"
 )
 
 const curveStepEV = 50
@@ -90,7 +90,7 @@ func run() error {
 // report prints the effective configuration, per-channel curves and the
 // unwrap check result.
 func report(w io.Writer, cfg config.Config, curves []gain.Curve) {
-	fmt.Fprintf(w, "bahama: seed %d (rerun with -seed %d to reproduce)\n", cfg.Seed, cfg.Seed)
+	fmt.Fprintf(w, "bermuda: seed %d (rerun with -seed %d to reproduce)\n", cfg.Seed, cfg.Seed)
 	fmt.Fprintln(w, "# effective configuration")
 	_ = toml.NewEncoder(w).Encode(cfg)
 	fmt.Fprintln(w, "# channels")

@@ -1,4 +1,4 @@
-# BAHAMA default configuration (4 channels). All keys are optional.
+# BERMUDA default configuration (4 channels). All keys are optional.
 host = "localhost"
 port = 4000
 nchan = 4

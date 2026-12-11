@@ -8,7 +8,7 @@ import (
 	"math/rand/v2"
 	"sort"
 
-	"github.com/NSLS-II-SST/bahama/internal/config"
+	"github.com/NSLS-II-SST/bermuda/internal/config"
 )
 
 // Curve maps photon energy (eV) to pulse height (phi0). Height(E) is 0 for

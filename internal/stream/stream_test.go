@@ -6,10 +6,10 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/NSLS-II-SST/bahama/internal/config"
-	"github.com/NSLS-II-SST/bahama/internal/energy"
-	"github.com/NSLS-II-SST/bahama/internal/gain"
-	"github.com/NSLS-II-SST/bahama/internal/signal"
+	"github.com/NSLS-II-SST/bermuda/internal/config"
+	"github.com/NSLS-II-SST/bermuda/internal/energy"
+	"github.com/NSLS-II-SST/bermuda/internal/gain"
+	"github.com/NSLS-II-SST/bermuda/internal/signal"
 	"github.com/usnistgov/dastard/packets"
 )
 

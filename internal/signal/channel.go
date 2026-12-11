@@ -5,9 +5,9 @@ import (
 	"math"
 	"math/rand/v2"
 
-	"github.com/NSLS-II-SST/bahama/internal/config"
-	"github.com/NSLS-II-SST/bahama/internal/energy"
-	"github.com/NSLS-II-SST/bahama/internal/gain"
+	"github.com/NSLS-II-SST/bermuda/internal/config"
+	"github.com/NSLS-II-SST/bermuda/internal/energy"
+	"github.com/NSLS-II-SST/bermuda/internal/gain"
 )
 
 const fwhmPerSigma = 2.3548200450309493 // 2*sqrt(2*ln 2)

@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/NSLS-II-SST/bahama/internal/config"
-	"github.com/NSLS-II-SST/bahama/internal/gain"
+	"github.com/NSLS-II-SST/bermuda/internal/config"
+	"github.com/NSLS-II-SST/bermuda/internal/gain"
 	"github.com/usnistgov/dastard/packets"
 )
 

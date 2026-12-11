@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/NSLS-II-SST/bahama/internal/config"
-	"github.com/NSLS-II-SST/bahama/internal/energy"
-	"github.com/NSLS-II-SST/bahama/internal/gain"
+	"github.com/NSLS-II-SST/bermuda/internal/config"
+	"github.com/NSLS-II-SST/bermuda/internal/energy"
+	"github.com/NSLS-II-SST/bermuda/internal/gain"
 )
 
 func testCfg() config.Config {

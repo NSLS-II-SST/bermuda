@@ -1,4 +1,4 @@
-module github.com/NSLS-II-SST/bahama
+module github.com/NSLS-II-SST/bermuda
 
 go 1.25.0
 

@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/NSLS-II-SST/bahama/internal/config"
+	"github.com/NSLS-II-SST/bermuda/internal/config"
 )
 
 func TestLinesHistogram(t *testing.T) {
