@@ -6,8 +6,6 @@ import (
 	"log"
 	"math"
 	"math/rand/v2"
-	"net"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -66,12 +64,19 @@ func CheckUnwrap(cfg config.Config, curves []gain.Curve) error {
 // s, local channel i at index s*NChan+i). Source s carries channels from
 // FirstChan + s*(NChan+Gaps). Each packet is passed to out(source, bytes);
 // the slice is valid only during the call. If out is nil, source s is sent
-// by UDP to Host:Port+s. cfg.Seed is used as given (0 is a valid seed here).
+// by UDP to Host:Port+s; Host is re-resolved every 2 s, so a restarted
+// dastard with a new address is followed. cfg.Seed is used as given (0 is a valid seed here).
 //
 // Run validates cfg, checks the curves are monotonic over EnergyRange and
 // runs CheckUnwrap: with UnwrapCheck "error" a failure is returned before
 // anything is sent, with "warn" it is logged.
 func Run(ctx context.Context, cfg config.Config, curves []gain.Curve, out func(source int, b []byte), stats *Stats) error {
+	return runWith(ctx, cfg, curves, out, stats, lookupIP, targetResolveEvery)
+}
+
+// runWith is Run with the host resolver and re-resolution interval injected.
+func runWith(ctx context.Context, cfg config.Config, curves []gain.Curve, out func(source int, b []byte), stats *Stats,
+	resolve resolver, resolveEvery time.Duration) error {
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
@@ -90,25 +95,16 @@ func Run(ctx context.Context, cfg config.Config, curves []gain.Curve, out func(s
 	}
 
 	if out == nil {
-		conns := make([]net.Conn, cfg.NSource)
-		for s := range conns {
-			c, err := net.Dial("udp", net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port+s)))
-			if err != nil {
-				for _, c := range conns[:s] {
-					c.Close()
-				}
-				return fmt.Errorf("run: source %d: %w", s, err)
-			}
-			conns[s] = c
+		t, err := newUDPTarget(cfg.Host, cfg.Port, resolve)
+		if err != nil {
+			return err
 		}
-		defer func() {
-			for _, c := range conns {
-				c.Close()
-			}
-		}()
-		// Write errors (e.g. ICMP port unreachable while dastard is down)
-		// are ignored: the stream is real time and must keep going.
-		out = func(s int, b []byte) { _, _ = conns[s].Write(b) }
+		defer t.conn.Close()
+		var rwg sync.WaitGroup
+		rwg.Add(1)
+		go func() { defer rwg.Done(); t.follow(ctx, resolveEvery) }()
+		defer rwg.Wait()
+		out = t.send
 	}
 
 	var wg sync.WaitGroup

@@ -34,6 +34,14 @@ dastard unwrap safety check), writes the per-channel gain curves as TOML
 status line and catches up only the deficit (the schedule is anchored to the
 start time). SIGINT/SIGTERM stop it cleanly with exit 0.
 
+BAHAMA follows a restarted dastard: the target host is re-resolved every 2 s
+and, when its address changes (e.g. the dastard container restarted with a
+new IP), packets go to the new address and one line is logged
+(`target dastard:4000 now 10.89.0.7:4000 (was 10.89.0.5:4000)`). If
+resolution fails it keeps sending to the last good address and logs the
+failure once per outage; until the first successful resolution nothing is
+sent.
+
 `unwrap_check = "error"` refuses to start when the largest pulse could be
 mis-unwrapped by dastard; `"warn"` logs it and streams anyway.
 

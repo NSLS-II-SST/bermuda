@@ -3,10 +3,15 @@ package stream
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
+	"log"
 	"math"
 	"math/rand/v2"
 	"net"
+	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -222,4 +227,118 @@ func TestRunRejectsCurveCount(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for 2 curves with 4 channels")
 	}
+}
+
+// udpCounter counts packets arriving at a UDP listener.
+type udpCounter struct {
+	conn *net.UDPConn
+	n    atomic.Int64
+	done chan struct{}
+}
+
+func listenCount(t *testing.T, addr *net.UDPAddr) *udpCounter {
+	t.Helper()
+	c, err := net.ListenUDP("udp", addr)
+	if err != nil {
+		t.Skipf("cannot listen on %v: %v", addr, err)
+	}
+	u := &udpCounter{conn: c, done: make(chan struct{})}
+	go func() {
+		defer close(u.done)
+		buf := make([]byte, 65536)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				return
+			}
+			u.n.Add(1)
+		}
+	}()
+	t.Cleanup(func() { c.Close(); <-u.done })
+	return u
+}
+
+func TestRunFollowsTargetAddress(t *testing.T) {
+	a := listenCount(t, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	port := a.conn.LocalAddr().(*net.UDPAddr).Port
+	b := listenCount(t, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 2), Port: port})
+
+	var logBuf safeBuffer
+	log.SetOutput(&logBuf)
+	defer log.SetOutput(os.Stderr)
+
+	var current atomic.Pointer[net.IP]
+	ipA, ipB := net.IPv4(127, 0, 0, 1), net.IPv4(127, 0, 0, 2)
+	current.Store(&ipA)
+	resolve := func(host string) (net.IP, error) {
+		if host != "dastard" {
+			t.Errorf("resolved %q, want dastard", host)
+		}
+		ip := current.Load()
+		if ip == nil {
+			return nil, errors.New("no such host")
+		}
+		return *ip, nil
+	}
+
+	cfg := config.Default()
+	cfg.Host = "dastard"
+	cfg.Port = port
+	cfg.Seed = 21
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	errc := make(chan error, 1)
+	go func() { errc <- runWith(ctx, cfg, testCurves(t, cfg), nil, &Stats{}, resolve, 50*time.Millisecond) }()
+
+	time.Sleep(300 * time.Millisecond)
+	if a.n.Load() == 0 {
+		t.Fatal("no packets at A before the outage")
+	}
+	// Resolution outage: sending continues to the last good address.
+	current.Store(nil)
+	time.Sleep(300 * time.Millisecond)
+	nA := a.n.Load()
+	time.Sleep(200 * time.Millisecond)
+	if a.n.Load() == nA {
+		t.Fatal("sending stopped during the resolution outage")
+	}
+	// The target moves to B.
+	current.Store(&ipB)
+	time.Sleep(200 * time.Millisecond)
+	nA = a.n.Load()
+	if err := <-errc; err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := a.n.Load(); got != nA {
+		t.Errorf("A received %d packets after the switch", got-nA)
+	}
+	if b.n.Load() == 0 {
+		t.Error("no packets at B after the switch")
+	}
+	logs := logBuf.String()
+	if n := strings.Count(logs, "resolve"); n != 1 {
+		t.Errorf("%d resolve-failure log lines, want 1:\n%s", n, logs)
+	}
+	want := fmt.Sprintf("target dastard:%d now 127.0.0.2:%d (was 127.0.0.1:%d)", port, port, port)
+	if strings.Count(logs, want) != 1 {
+		t.Errorf("log lacks one %q:\n%s", want, logs)
+	}
+}
+
+// safeBuffer is a bytes.Buffer safe for concurrent log writes.
+type safeBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *safeBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *safeBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }
