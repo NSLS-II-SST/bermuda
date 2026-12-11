@@ -23,9 +23,10 @@ Configuration is TOML over built-in defaults; see `configs/default.toml`.
 ## Running
 
     pixi run build
-    bin/bermuda -config configs/default.toml [-host H] [-port P] [-nchan N] [-rate R] [-seed S]
+    bin/bermuda -config configs/default.toml [-host H] [-port P] [-nchan N] [-rate R] [-pulse-rate P] [-seed S]
 
-Flags override the config file. Source `s` (of `nsource`) is sent by UDP to
+Flags override the config file; `-pulse-rate 0` gives noise only (for noise
+records). Source `s` (of `nsource`) is sent by UDP to
 `host:port+s` and carries channels from `first_chan + s*(nchan+gaps)`.
 BERMUDA prints a startup report (effective configuration including the seed
 actually used, so `-seed` reproduces a run; each channel's gain curve; the

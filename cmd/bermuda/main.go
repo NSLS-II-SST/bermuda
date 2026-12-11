@@ -36,6 +36,7 @@ func run() error {
 	nchan := flag.Int("nchan", 0, "channels per source (overrides config)")
 	rate := flag.Float64("rate", 0, "samples/s per channel (overrides config)")
 	seed := flag.Int64("seed", 0, "RNG seed, 0 = time-based (overrides config)")
+	pulseRate := flag.Float64("pulse-rate", 0, "pulses/s per channel, 0 = noise only (overrides config)")
 	flag.Parse()
 
 	cfg := config.Default()
@@ -57,6 +58,8 @@ func run() error {
 			cfg.RateHz = *rate
 		case "seed":
 			cfg.Seed = *seed
+		case "pulse-rate":
+			cfg.PulseRateHz = *pulseRate
 		}
 	})
 	if err := cfg.Validate(); err != nil {
